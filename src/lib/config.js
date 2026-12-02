@@ -90,6 +90,12 @@ export function loadConfig(rawYaml) {
     const rawTarget = rawTargets[index] ?? {};
     if (!t.domain) throw new Error('Every target needs a `domain` key.');
     t.reporting = { ...(defaults.reporting ?? {}), ...(t.reporting ?? {}) };
+    const defaultExclude = defaults.url_exclude ?? [];
+    const targetExclude = rawTarget.url_exclude ?? [];
+    if (!Array.isArray(defaultExclude) || !Array.isArray(targetExclude)) {
+      throw new Error(`target ${t.domain}: url_exclude must be a list of patterns`);
+    }
+    t.url_exclude = [...new Set([...defaultExclude, ...targetExclude].map(String))];
     const ignoreParams = t.url_ignore_params ?? [];
     if (!Array.isArray(ignoreParams) || ignoreParams.some((name) => typeof name !== 'string' || !name.trim())) {
       throw new Error(`target ${t.domain}: url_ignore_params must be a list of non-empty query parameter names`);

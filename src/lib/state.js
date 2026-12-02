@@ -66,6 +66,20 @@ export function addPage(state, id, url, depth, { priority = false } = {}) {
 }
 
 /**
+ * Drop frontier entries the URL filter rejects, except priority URLs.
+ * Returns how many entries were removed.
+ */
+export function pruneFilteredPages(state, keep) {
+  let removed = 0;
+  for (const [id, p] of Object.entries(state.pages)) {
+    if (p.priority || keep(p.url)) continue;
+    delete state.pages[id];
+    removed++;
+  }
+  return removed;
+}
+
+/**
  * Rewrite frontier URLs to the site's canonical origin (canonical.js), so a
  * page queued as both http:// and https://, or apex and www., becomes one
  * entry. A merged entry keeps the most recent scan (so this week's coverage

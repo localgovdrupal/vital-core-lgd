@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { chromium } from 'playwright';
 import { loadConfig, getTarget, DIRS } from './lib/config.js';
 import { normalizeUrl, pageId, buildUrlFilter, resolveUrlPatterns } from './lib/urls.js';
-import { loadState, saveState, addPage, pickBatch, weeklyCapFor, canonicalizeState } from './lib/state.js';
+import { loadState, saveState, addPage, pickBatch, weeklyCapFor, canonicalizeState, pruneFilteredPages } from './lib/state.js';
 import { resolveCanonicalOrigin } from './lib/canonical.js';
 import { detectBlock } from './lib/access.js';
 import { cookieNames } from './lib/probe.js';
@@ -105,6 +105,18 @@ if (blockedCooldown?.nextProbeWeek && week < blockedCooldown.nextProbeWeek) {
 }
 const probeOnly = Boolean(blockedCooldown?.nextProbeWeek && week >= blockedCooldown.nextProbeWeek);
 
+// --- URL filter -------------------------------------------------------
+// url_include / url_exclude patterns (inline arrays and/or *_file lists) from
+// targets.yml, matched as substrings or /regex/. Applied when adding URLs to
+// the frontier and before scanning each page. Priority URLs bypass the filter
+// so must-cover pages are never accidentally excluded.
+const urlFilter = buildUrlFilter(target);
+const includePatterns = resolveUrlPatterns(target.url_include, target.url_include_file, target.key);
+const excludePatterns = resolveUrlPatterns(target.url_exclude, target.url_exclude_file, target.key);
+if (includePatterns.length || excludePatterns.length) {
+  log(`URL filter: include=${JSON.stringify(includePatterns)}, exclude=${JSON.stringify(excludePatterns)}`);
+}
+
 // --- Canonical origin -------------------------------------------------
 // The scheme and host the homepage redirects to. Every same-site URL is
 // recorded in that form, so a page linked as http:// and https://, or on
@@ -118,8 +130,11 @@ if (canonical.httpsProblem) log(`HTTPS: ${canonical.httpsProblem}`);
 const canonicalized = canonicalizeState(state, siteOrigin);
 if (canonicalized.moved || canonicalized.merged) {
   log(`state: ${canonicalized.moved} URL(s) moved to ${siteOrigin}, ${canonicalized.merged} duplicate(s) merged`);
-  saveState(target.key, state);
 }
+// Prune before saving: an oversized state may not serialize until it is.
+const pruned = pruneFilteredPages(state, urlFilter);
+if (pruned) log(`state: ${pruned} URL(s) removed by the URL filter`);
+if (canonicalized.moved || canonicalized.merged || pruned) saveState(target.key, state);
 
 // --- Seed -------------------------------------------------------------
 if (Object.keys(state.pages).length === 0) {
@@ -128,7 +143,7 @@ if (Object.keys(state.pages).length === 0) {
   log(`sitemap yielded ${seeds.length} URLs`);
   const homeNorm = normalizeUrl(siteOrigin + '/', siteOrigin, host, siteOrigin, target.urlIgnoreParams ?? []);
   if (homeNorm) addPage(state, pageId(homeNorm), homeNorm, 0);
-  for (const u of seeds) addPage(state, pageId(u), u, 1);
+  for (const u of seeds) if (urlFilter(u)) addPage(state, pageId(u), u, 1);
   state.seededAt = new Date().toISOString();
   saveState(target.key, state);
 }
@@ -153,18 +168,6 @@ const performanceCohort = selectStablePerformanceCohort(state, target, siteOrigi
 if (performanceCohort.stable.length) {
   saveState(target.key, state);
   log(`performance cohort: ${performanceCohort.stable.length} stable page(s), ${performanceCohort.familiesRepresented.length} family representative(s)`);
-}
-
-// --- URL filter -------------------------------------------------------
-// url_include / url_exclude patterns (inline arrays and/or *_file lists) from
-// targets.yml, matched as substrings or /regex/. Applied when adding URLs to
-// the frontier and before scanning each page. Priority URLs bypass the filter
-// so must-cover pages are never accidentally excluded.
-const urlFilter = buildUrlFilter(target);
-const includePatterns = resolveUrlPatterns(target.url_include, target.url_include_file, target.key);
-const excludePatterns = resolveUrlPatterns(target.url_exclude, target.url_exclude_file, target.key);
-if (includePatterns.length || excludePatterns.length) {
-  log(`URL filter: include=${JSON.stringify(includePatterns)}, exclude=${JSON.stringify(excludePatterns)}`);
 }
 
 // --- Robots -----------------------------------------------------------

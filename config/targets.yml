@@ -46,6 +46,8 @@ defaults:
   # only for values that do not change the content, e.g. [page] for a paginated
   # index. Query variants remain distinct pages by default.
   url_ignore_params: []
+  # Drupal facet links (?f[0]=…) combine without limit.
+  url_exclude: ['/[?&]f(\[|%5B)\d+(\]|%5D)=/i']
   user_agent: "vital-scans/0.1 (+https://github.com/localgovdrupal/vital-core-lgd; accessibility and sustainability monitoring)"
   spelling_locale: en-GB     # UK councils: British "-ise" spellings (en-US, en-GB, en-CA or en-AU; per-target override below)
   screenshots:                # historical, bounded evidence; opt-in (privacy)
@@ -269,7 +271,9 @@ targets:
   #     URL matches any of these are silently skipped during crawl and scan.
   #     Applied after url_include. Same substring-or-/regex/ matching as
   #     url_include. Useful for pruning noise or known-inaccessible paths that
-  #     would skew results.
+  #     would skew results. Adds to defaults.url_exclude (it never replaces it).
+  #     URLs already in the crawl state that now match are removed from it at
+  #     the start of the next scan.
   #     Examples:
   #       url_exclude: ["press_release", "/news/", "?page="]
   #       url_exclude: ["/es/", "/zh/"]         # skip non-English language sections
