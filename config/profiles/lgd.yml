@@ -18,6 +18,7 @@ targets:
   - www.hackney.gov.uk
   - www.luton.gov.uk
   - demo.localgovdrupal.org
+  - www.bracknell-forest.gov.uk
 
 branding:
   title: "LocalGov Drupal Accessibility & Sustainability"
