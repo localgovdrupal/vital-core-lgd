@@ -397,3 +397,4 @@ targets:
   - domain: www.hackney.gov.uk     # Hackney Council
   - domain: www.luton.gov.uk       # Luton Borough Council
   - domain: demo.localgovdrupal.org  
+  - domain: www.bracknell-forest.gov.uk # Bracknell Forest Council
